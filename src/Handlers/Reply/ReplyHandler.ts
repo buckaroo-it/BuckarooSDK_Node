@@ -10,6 +10,7 @@ const EMBEDDED_FIELD = /(brq|add|cust)_\w+=/i;
 
 export class ReplyHandler {
     private readonly _data: object;
+    private readonly rawData: string;
     private readonly uri?: string;
     private readonly auth_header?: string;
     private readonly credentials: ICredentials;
@@ -19,6 +20,7 @@ export class ReplyHandler {
     private hasDuplicateKeys: boolean = false;
 
     constructor(credentials: ICredentials, data: string, auth_header?: string, uri?: string, httpMethod?: string) {
+        this.rawData = data;
         this._data = this.formatStringData(data);
         this.credentials = credentials;
         this.uri = uri;
@@ -40,10 +42,7 @@ export class ReplyHandler {
             this._isValid = !this.hasDuplicateKeys && this.validateHttp(this._data);
             return this;
         }
-        this._isValid =
-            !!this.auth_header &&
-            !!this.uri &&
-            this.validateJson(this.auth_header, this.uri, JSON.stringify(this._data));
+        this._isValid = !!this.auth_header && !!this.uri && this.validateJson(this.auth_header, this.uri, this.rawData);
         return this;
     }
 

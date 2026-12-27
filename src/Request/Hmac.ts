@@ -5,21 +5,21 @@ import Base64 from 'crypto-js/enc-base64';
 import crypto from 'crypto';
 
 export class Hmac {
-    protected _data?: object;
+    protected _data?: string;
     protected _url?: URL;
     protected _nonce?: string;
     protected _time?: string;
     protected _method?: string;
 
     get data(): string {
-        return this._data ? JSON.stringify(this._data) : '';
+        return this._data ?? '';
     }
 
     set data(data: string) {
         try {
-            let jsonData = JSON.parse(data);
-            if (Object.keys(jsonData).length > 0) {
-                this._data = jsonData;
+            // Keep the original text: the signature covers the exact text, and re-serializing changes values like 10.50.
+            if (Object.keys(JSON.parse(data)).length > 0) {
+                this._data = data;
             }
         } catch (e) {}
     }

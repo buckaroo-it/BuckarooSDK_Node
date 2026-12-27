@@ -233,6 +233,40 @@ describe('Testing ReplyHandler JSON push', () => {
     );
 });
 
+describe('Testing ReplyHandler JSON push with the exact body text', () => {
+    // Signs the body as sent, without going through the SDK's own Hmac class.
+    const signRaw = (rawBody: string) => {
+        const contentHash = crypto.createHash('md5').update(rawBody).digest('base64');
+        const hash = crypto
+            .createHmac('sha256', credentials.secretKey)
+            .update(`${credentials.websiteKey}POSTexample.com%2fpush1767268800test-nonce${contentHash}`)
+            .digest('base64');
+        return `hmac ${credentials.websiteKey}:${hash}:test-nonce:1767268800`;
+    };
+    const validate = (rawBody: string, header: string) =>
+        new ReplyHandler(credentials, rawBody, header, uri).validate();
+
+    test.each([
+        ['compact JSON', '{"Transaction":{"AmountDebit":10.5}}'],
+        ['an amount with a trailing zero', '{"Transaction":{"AmountDebit":10.50}}'],
+        ['a whole amount with a decimal', '{"Transaction":{"AmountDebit":10.0}}'],
+        ['spaces', '{"Transaction": {"AmountDebit": 10.5}}'],
+        ['line breaks', '{\r\n  "Transaction": {\r\n    "AmountDebit": 10.5\r\n  }\r\n}'],
+        ['an escaped letter', '{"Transaction":{"CustomerName":"Ren\\u00e9"}}'],
+        ['an escaped slash', '{"Transaction":{"Description":"A\\/12"}}'],
+    ])('validates a body with %s', (_, rawBody) => {
+        const handler = validate(rawBody, signRaw(rawBody));
+        expect(handler.isValid()).toBe(true);
+        expect(handler.data()).toEqual(JSON.parse(rawBody));
+    });
+
+    test('rejects a body whose text changed after signing', () => {
+        const header = signRaw('{"Transaction":{"AmountDebit":10.50}}');
+        expect(validate('{"Transaction":{"AmountDebit":10.5}}', header).isValid()).toBe(false);
+        expect(validate('{"Transaction":{"AmountDebit":99.50}}', header).isValid()).toBe(false);
+    });
+});
+
 describe('Testing ReplyHandler with gateway push shapes', () => {
     // Pinned vectors shared with the PHP SDK, modelled on real Buckaroo push traffic (synthetic values).
     const gatewayCredentials = { websiteKey: 'EXAMPLEKEY01', secretKey: 'golden-secret-not-a-real-key' };
